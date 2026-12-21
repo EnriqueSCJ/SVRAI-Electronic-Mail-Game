@@ -1,0 +1,5 @@
+Julia 1.13.5, 1 hilo(s) de cálculo
+NT x86_64, AMD Ryzen 5 3600X 6-Core Processor
+12 procesadores lógicos, 16.0 GiB de RAM
+30 tandas de 10 pasadas por política y canal tras el calentamiento.
+Ambos roles en b. Lotes 1 a 30 de R08, 1000 partidas por lote antes de filtrar.

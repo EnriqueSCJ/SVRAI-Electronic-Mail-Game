@@ -1,0 +1,720 @@
+\documentclass[a4paper,11pt]{article}
+\usepackage[spanish,es-tabla,es-noshorthands]{babel}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[textwidth=15.4cm,top=2.7cm,bottom=2.7cm,headheight=15pt]{geometry}
+\usepackage{amsmath,booktabs,graphicx,tikz}
+\usepackage[font=small,labelfont=bf,skip=5pt]{caption}
+\usepackage{fancyhdr}
+\usepackage[hidelinks,bookmarksnumbered,pdfencoding=auto]{hyperref}
+\hypersetup{
+  pdftitle={Razonamiento epistémico y coordinación multiagente en condiciones de comunicación imperfecta},
+  pdfauthor={Enrique Márquez García},
+  pdfsubject={Síntesis, Verificación y Razonamiento de Agentes Inteligentes},
+  pdflang={es-ES}
+}
+
+\setcounter{tocdepth}{2}
+\setlength{\parindent}{1.35em}
+\setlength{\parskip}{2pt}
+\setlength{\intextsep}{7pt}
+\setlength{\textfloatsep}{10pt}
+\setlength{\emergencystretch}{1em}
+\linespread{1.14}
+\raggedbottom
+
+\fancypagestyle{memoria}{
+  \fancyhf{}
+  \fancyhead[L]{\small SVRAI}
+  \fancyhead[R]{\small\nouppercase{\leftmark}}
+  \fancyfoot[C]{\thepage}
+  \renewcommand{\headrulewidth}{0.4pt}
+}
+\renewcommand{\sectionmark}[1]{\markboth{#1}{}}
+\newcommand{\juno}{\(\mathrm{J}_1\)}
+\newcommand{\jdos}{\(\mathrm{J}_2\)}
+
+\begin{document}
+\pagenumbering{roman}
+\pagestyle{empty}
+\pdfbookmark[1]{Portada}{portada}
+\begin{center}
+  \vspace*{1.45cm}
+  {\large\bfseries Síntesis, Verificación y Razonamiento\\[3pt]
+   de Agentes Inteligentes\par}
+  \vspace{4.3cm}
+
+  \rule{\linewidth}{0.6pt}\par
+  \vspace{0.6cm}
+  {\fontsize{20.5}{27}\selectfont\bfseries
+    Razonamiento epistémico y\\
+    coordinación multiagente en\\
+    condiciones de comunicación imperfecta\par}
+  \vspace{0.55cm}
+  \rule{\linewidth}{0.6pt}\par
+
+  \vspace{2.1cm}
+  {\large Un estudio a partir del \emph{Electronic Mail Game}\par}
+  \vfill
+  {\large Autor\par}\vspace{4pt}
+  {\Large Enrique Márquez García\par}
+  \vspace*{2.9cm}
+\end{center}
+\clearpage
+
+\pdfbookmark[1]{Declaración de uso de herramientas de inteligencia artificial}{declaracion}
+\vspace*{3.4cm}
+\begingroup
+\linespread{1.32}\selectfont
+\section*{Declaración de uso de herramientas\\de inteligencia artificial}
+
+Durante la realización de este trabajo se han utilizado como apoyo dos
+herramientas de inteligencia artificial generativa, concretamente
+\emph{NotebookLM} y \textit{Codex}.
+
+En el caso de \emph{NotebookLM}, su uso se ha orientado principalmente
+a la comprensión de las reglas del \emph{Electronic Mail Game} y de la
+forma en que cada agente razona sobre la información de la que dispone
+su compañero.
+
+En cuanto a \textit{Codex}, inicialmente se intentó limitar la generación de código
+en Julia a las funciones de autocompletado, aunque a lo largo del desarrollo
+también se ha recurrido a esta herramienta para implementar y revisar
+funciones de la simulación, elaborar pruebas y comprobar los resultados
+experimentales. Su uso ha sido más frecuente en el desarrollo del
+\emph{frontend} del simulador. Asimismo, se ha utilizado como apoyo en
+la redacción y maquetación de esta memoria en LaTeX.
+
+En todo momento se ha mantenido el criterio propio a la hora de valorar
+las propuestas de estas herramientas y decidir cuáles incorporar al trabajo.
+
+\par
+\endgroup
+\clearpage
+
+\pdfbookmark[1]{Índice}{indice}
+\vspace*{1.6cm}
+\begingroup
+  \setlength{\parskip}{7pt}
+  \tableofcontents
+  \thispagestyle{empty}
+\endgroup
+\clearpage
+
+\pagenumbering{arabic}
+\pagestyle{memoria}
+
+\section{Introducción}
+
+A lo largo de la asignatura se han visto distintas arquitecturas que
+permiten a un agente determinar qué acciones llevar a cabo en función
+de la información que percibe del entorno y de los objetivos que
+persigue. En el caso de los sistemas multiagente, la
+conveniencia de realizar una determinada acción puede depender, a su
+vez, de las decisiones que tomen los demás agentes.
+
+Supongamos que para realizar una tarea es necesaria la intervención
+conjunta de dos agentes y que únicamente uno de ellos sabe cuándo se
+dan las condiciones para llevarla a cabo. En principio, bastaría con
+que este avisase al otro. Ahora bien, si existe la posibilidad de que
+el mensaje se pierda, ¿cómo puede saber el primero si su compañero ha
+recibido el aviso?
+
+Una posible solución sería que el segundo agente confirmase su recepción.
+Sin embargo, la confirmación también puede perderse, con lo que ahora
+es el segundo quien desconoce si el primero la ha recibido. Una vez
+entregado el aviso inicial, ambos saben ya que se dan las condiciones
+para realizar la tarea. Lo que cambia con cada confirmación es lo que
+cada uno sabe acerca del conocimiento del otro.
+
+El objetivo del presente trabajo es estudiar en qué medida influye la
+profundidad de este tipo de razonamiento, denominado \emph{razonamiento
+epistémico}, en la coordinación entre agentes. Para ello se ha seleccionado
+como caso de estudio el \emph{Electronic Mail Game}, propuesto por Ariel
+Rubinstein en 1989~\cite{rubinstein}, y se ha desarrollado un simulador
+en Julia que nos permite reproducir las distintas situaciones que pueden
+darse a lo largo de una partida y estudiar el comportamiento de los
+agentes en cada una de ellas.
+
+\section{\emph{Electronic Mail Game}}\label{sec:juego}
+
+Al comienzo de cada partida se selecciona uno de los estados \(a\) y \(b\),
+con probabilidades \(1-p\) y \(p\), respectivamente, siendo \(0<p<1/2\).
+El jugador \juno{} observa el estado seleccionado, mientras que \jdos{}
+lo desconoce. Una vez finalizada la comunicación, ambos eligen
+simultáneamente entre las acciones \(A\) y \(B\). Las matrices de pagos
+son las siguientes~\cite[pp.~386--387]{rubinstein}.
+\[
+  \begin{array}{c|cc}
+     a & A & B\\ \hline
+     A & (M,M) & (0,-L)\\
+     B & (-L,0) & (0,0)
+  \end{array}
+  \qquad\qquad
+  \begin{array}{c|cc}
+     b & A & B\\ \hline
+     A & (0,0) & (0,-L)\\
+     B & (-L,0) & (M,M)
+  \end{array}
+\]
+Las filas corresponden a \juno{} y las columnas a \jdos{}. El primer
+valor de cada par es el pago de \juno{}. En caso de desacuerdo, únicamente
+pierde quien ha elegido \(B\). Dado que \(L>M>0\), la penalización que
+asume este jugador es superior al premio que podría obtener.
+
+En \(a\) no se envía ningún mensaje. En \(b\), el ordenador de \juno{}
+envía un correo al de \jdos{}. Cada recepción genera automáticamente una
+respuesta en sentido contrario. Los jugadores no intervienen en el proceso
+y no hay un número máximo de envíos. Cada intento se pierde de forma
+independiente con probabilidad \(0<\varepsilon<1\). La primera pérdida
+pone fin al intercambio.
+
+Tanto el protocolo de comunicación como los parámetros y las matrices
+de pagos son de conocimiento común.
+Ambos jugadores los conocen, saben que el otro los conoce y así
+sucesivamente. En cambio, al decidir, cada jugador solo observa el número
+de envíos de su ordenador, \(t_i\), incluido el último si se perdió.
+\juno{} conserva además la información inicial. Ninguno conoce el tiempo
+transcurrido ni recibe un aviso de entrega. Representamos una partida
+mediante la terna \((s,t_1,t_2)\), donde \(s\) es el estado elegido al inicio.
+
+Al alternarse los envíos, si \juno{} ha enviado \(n\geq 1\) mensajes,
+\jdos{} habrá enviado \(n-1\) o \(n\). Si es \jdos{} quien observa
+\(n\geq 1\) envíos propios, \juno{} habrá realizado \(n\) o \(n+1\).
+La figura~\ref{fig:trazas} recoge estas dos últimas posibilidades para \(n=1\).
+
+\begin{figure}[!ht]
+  \centering
+  \begin{tikzpicture}[x=1cm,y=0.56cm,font=\small]
+    \foreach \x in {0,7.6}{
+      \begin{scope}[xshift=\x cm]
+        \node at (0,0.65) {\juno};
+        \node at (5.7,0.65) {\jdos};
+        \draw[gray] (0,0.2) -- (0,-3.6) (5.7,0.2) -- (5.7,-3.6);
+        \draw[->,semithick] (0,-0.5) -- node[above] {Correo} (5.7,-0.5);
+      \end{scope}
+    }
+    \draw[dashed,semithick] (5.7,-2) -- node[above] {Respuesta} (0.65,-2);
+    \node at (0.65,-2) {\(\boldsymbol{\times}\)};
+    \draw[->,semithick] (13.3,-2) -- node[above] {Respuesta} (7.6,-2);
+    \draw[dashed,semithick] (7.6,-3.5) -- node[above] {Confirmación} (12.65,-3.5);
+    \node at (12.65,-3.5) {\(\boldsymbol{\times}\)};
+    \node at (2.85,-4.35) {\((b,1,1)\)};
+    \node at (10.45,-4.35) {\((b,2,1)\)};
+  \end{tikzpicture}
+  \caption{Dos partidas en las que \jdos{} ha enviado una única respuesta.
+  La cruz señala el mensaje perdido desde la perspectiva del simulador.}
+  \label{fig:trazas}
+\end{figure}
+
+Escribimos \(K_i(\varphi)\) cuando \(\varphi\) se cumple en todas las
+situaciones que el jugador \(i\) considera posibles.
+En la figura~\ref{fig:trazas}, \jdos{} sabe que ocurre \(b\) y que
+\juno{} lo sabe, ya que el correo solo pudo salir en ese estado. Sin
+embargo, desconoce si su respuesta llegó. Por su parte, \juno{} solo
+puede asegurar que \jdos{} conoce el estado en la segunda partida. Cada
+confirmación resuelve una duda y deja pendiente la siguiente. Por ello,
+ningún intercambio finito en \(b\) hace que este estado sea de
+conocimiento común.
+
+\section{Diseño e implementación de los agentes}
+
+Se ha seleccionado Julia como lenguaje de programación por ser el utilizado
+en la asignatura. Para implementar el juego se ha
+aprovechado la alternancia de los envíos descrita en el apartado anterior.
+Conocido el intento en el que se produce la pérdida podemos reconstruir
+todo el intercambio, puesto que los envíos impares corresponden a
+\juno{} y los pares a \jdos{}. Esto permite conservar cada partida
+mediante una única terna, independientemente de su duración.
+
+Una vez representada la partida, debemos tener en cuenta que cada jugador
+solo conoce parte de la información contenida en la terna. Para obtener
+la información que corresponde a cada uno se ha implementado la función
+\texttt{observar}. En el caso de \juno{}, esta función devuelve el estado
+seleccionado y el número de mensajes enviados por su ordenador, \(t_1\).
+En el de \jdos{}, devuelve únicamente el número de envíos propios, \(t_2\).
+
+A partir de esta información y de los parámetros públicos, cada agente
+decide qué acción realizar. La función \texttt{jugar\_partida} recoge
+ambas decisiones sin que ningún jugador conozca la del otro y calcula
+los pagos correspondientes.
+
+Para describir cómo decide cada agente se ha tomado como referencia
+la distinción entre creencias, deseos e intenciones de la arquitectura
+BDI~\cite{curso}. Los mundos compatibles con su observación representan
+lo que el agente considera posible. Su objetivo es coordinarse en la
+acción que proporciona el premio. Al haber una única decisión, la
+intención se reduce al compromiso con la acción elegida, sin planificación
+posterior.
+
+En la primera versión se implementaron tres políticas. \emph{Siempre A}
+evita la penalización en cualquier partida. \textup{D0} elige \(B\) cuando
+\(t_i>0\), lo que basta para saber que ocurre \(b\). \textup{D1} exige
+además \(K_i(K_j(b))\), siendo \(j\) el otro jugador. Posteriormente se
+generalizó esta última condición hasta D4. Cada nivel añade una atribución
+de conocimiento. Así, D2 exige \(K_i(K_j(K_i(b)))\).
+
+Para decidir si se cumple la condición, reconstruimos en cada mundo
+posible qué observaría el otro jugador y repetimos la consulta desde su
+perspectiva. Si alguna de estas cadenas termina en \(a\), el agente
+elige \(A\). En caso contrario, elige \(B\). El siguiente pseudocódigo
+resume la función \texttt{hay\_contraejemplo}.
+
+\begin{center}
+\begin{minipage}{0.94\linewidth}
+\small
+\hrule\medskip
+\textbf{Función} \textsc{Contraejemplo}(observación de \(i\), profundidad \(d\))\\
+\hspace*{1em}Sea \(j\) el otro jugador\\
+\hspace*{1em}\textbf{Para cada} mundo \(w\) compatible con la observación de \(i\)\\
+\hspace*{2em}\textbf{Si} \(d=0\) y el estado de \(w\) es \(a\), devolver verdadero\\
+\hspace*{2em}\textbf{Si} \(d>0\) y \textsc{Contraejemplo}(\(\mathrm{observar}(w,j),d-1\)), devolver verdadero\\
+\hspace*{1em}Devolver falso
+\medskip\hrule
+\end{minipage}
+\end{center}
+
+En la primera de las partidas de la figura~\ref{fig:trazas}, para
+\juno{}, también es posible \((b,1,0)\). En ese caso, \jdos{} vería
+cero envíos y consideraría posible \((a,0,0)\). Por tanto, con D1,
+\juno{} elige \(A\). En cambio, en los dos mundos posibles para \jdos{},
+\juno{} conoce \(b\), por lo que \jdos{} elige \(B\). Los dos conocen el
+estado y, aun así, discrepan.
+
+Estas políticas dejan al margen el valor del premio y de la penalización.
+En el apartado~\ref{sec:ue} veremos cómo se incorporaron ambos a la
+decisión a raíz de los resultados de la experimentación.
+
+\section{Diseño experimental}\label{sec:experimento}
+
+En el ejemplo anterior, ambos jugadores habrían acertado con D0. Con D1,
+\juno{} evita elegir \(B\) sin saber si su correo ha llegado. En esta
+partida el correo había llegado y la penalización recae sobre \jdos{}.
+Para valorar la conveniencia de utilizar una u otra política debemos
+tener en cuenta con qué frecuencia se da cada situación.
+
+En una primera simulación se fijaron \(p=0{,}4\), \(M=1\), \(L=3\) y
+\(\varepsilon=0{,}1\). De las 1\,000 partidas generadas, 429 correspondieron
+al estado \(b\). En 36 de ellas se perdió el primer correo y en 44 la
+primera respuesta. Con D0 se produce un desacuerdo en el primer caso y
+con D1 en el segundo, por lo que, a la vista de estos resultados, podríamos
+pensar que al exigir un nivel más de certeza aumentan los desacuerdos.
+
+Podemos comprobarlo a partir del protocolo. Sea \(q=1-\varepsilon\) la
+probabilidad de que se entregue un mensaje. En \(b\), el primer correo
+se pierde con probabilidad \(\varepsilon\). Para que se pierda la respuesta,
+antes debe llegar el correo, por lo que la probabilidad es \(q\varepsilon\).
+El desacuerdo era, por tanto, más probable con D0 (10\,\%) que con D1 (9\,\%).
+
+Este mismo razonamiento nos permite obtener una referencia teórica
+para los experimentos con dos agentes de profundidad \(d\). En \(b\), cada entrega añade un nivel
+de conocimiento. Si se entregan menos de \(d\) mensajes, ambos eligen
+\(A\). Con \(d\) entregas discrepan y a partir de \(d+1\) ambos eligen
+\(B\). Por tanto,
+\[
+ P(AA\mid b)=1-q^d,\qquad
+ P(\text{desacuerdo}\mid b)=q^d\varepsilon,\qquad
+ P(BB\mid b)=q^{d+1}.
+\]
+Cuando ambos eligen \(B\), cada uno gana \(M\). Si discrepan, solo uno
+pierde \(L\). Al promediar los pagos de ambos, la utilidad esperada
+por jugador es \(q^d(qM-\varepsilon L/2)\). Con los pagos elegidos, esta
+media es cero cuando la probabilidad de pérdida es del 40\,\%.
+
+Para reducir el efecto del azar observado en la primera simulación,
+se amplió la muestra. Con los mismos valores de \(p\), \(M\) y \(L\)
+se probaron seis probabilidades de pérdida por envío (1, 5, 10, 20, 40 y
+50\,\%). Para cada una se generaron 30 lotes de 1\,000 partidas con
+semillas distintas. De las 180\,000 partidas, 72\,232 correspondieron
+a \(b\). Las simulaciones preliminares se excluyeron del análisis.
+
+En cada partida se registraron las acciones y los pagos de las seis
+parejas que comparten política (\emph{Siempre A} y D0 a D4) y de las
+nueve combinaciones de D0, D1 y D2.
+
+Para estudiar por separado el efecto del premio y de la penalización,
+se repitió la evaluación de las seis parejas con una misma política
+sin generar nuevas partidas. A partir de \((M,L)=(1,3)\), se duplicó
+el premio manteniendo \(L=3\). En otros dos ensayos se mantuvo el premio
+inicial y se aumentó la penalización a 5 y a 10 puntos. Estos ensayos
+dieron lugar a la comparación adicional del apartado~\ref{sec:ue}.
+
+Para comparar dos políticas se calculó en cada lote la diferencia entre
+sus resultados sobre las mismas partidas. El intervalo de confianza
+del 95\,\% nos permite valorar la precisión de la estimación. Si
+\(\overline{\Delta}\) y \(s_\Delta\) son la media y la desviación típica
+muestral de las 30 diferencias, el intervalo viene dado por
+\(\overline{\Delta}\pm 2{,}045\,s_\Delta/\sqrt{30}\).
+
+El archivo \texttt{README.md} explica cómo reproducir los experimentos
+con Julia 1.13.5. El programa \texttt{test/reproduccion.jl} compara los
+22 archivos CSV generados con los originales, salvo los tiempos de ejecución.
+
+\section{Resultados experimentales}
+
+\subsection{Parejas con la misma política}
+
+En el estado \(a\) todos los agentes eligen \(A\) y reciben el mismo
+pago. Por ello, para comparar las políticas nos centraremos en las
+partidas en \(b\), en las que hay acierto si ambos eligen \(B\).
+
+En el ensayo de referencia, cada jugador gana 1 punto si ambos aciertan,
+pierde 3 si elige \(B\) y su compañero elige \(A\), y obtiene 0 si elige
+\(A\). Medimos la utilidad en puntos por partida. Para cada agente
+calculamos el pago medio en cada lote y promediamos los 30 valores.
+Para la pareja tomamos la media de las utilidades de ambos jugadores.
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=0.91\linewidth]{figuras/coordinacion.pdf}
+  \caption{Acierto y utilidad en \(b\) según la probabilidad de pérdida.
+  Se representan las medias de 30 lotes y sus intervalos del 95\,\%.}
+  \label{fig:coordinacion}
+\end{figure}
+
+Cuantas más confirmaciones exigen los agentes para elegir \(B\), menos
+veces aciertan (figura~\ref{fig:coordinacion}). Para ver cómo afecta esto
+a los pagos, comparemos las dos políticas extremas, D0 y D4.
+
+\begin{table}[!ht]
+  \centering
+  \caption{Diferencia de utilidad media por jugador entre D4 y D0 en
+  \(b\) con \(M=1\) y \(L=3\). Los intervalos se calculan sobre las
+  diferencias de los 30 lotes de cada canal.}
+  \label{tab:canales}
+  \small
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabular}{rrrr}
+    \toprule
+    Pérdida por envío & Partidas en \(b\) & D4 menos D0 & Intervalo del 95\,\% \\
+    \midrule
+     1\,\% & 12\,021 & \(-0{,}0358\) & \([-0{,}0415,\,-0{,}0301]\) \\
+     5\,\% & 12\,015 & \(-0{,}1529\) & \([-0{,}1634,\,-0{,}1424]\) \\
+    10\,\% & 12\,014 & \(-0{,}2544\) & \([-0{,}2745,\,-0{,}2343]\) \\
+    20\,\% & 12\,094 & \(-0{,}2882\) & \([-0{,}3081,\,-0{,}2683]\) \\
+    40\,\% & 12\,035 & \(-0{,}0063\) & \([-0{,}0285,\,+0{,}0159]\) \\
+    50\,\% & 12\,053 & \(+0{,}2150\) & \([+0{,}1925,\,+0{,}2375]\) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+En los cuatro canales más fiables, los premios que se dejan de ganar
+con D4 superan las penalizaciones que se evitan (tabla~\ref{tab:canales}).
+Cuando se pierde la mitad de los mensajes ocurre lo contrario. En este
+caso, incluso se obtiene un mejor resultado con \emph{Siempre A}, que
+evita todas las penalizaciones a costa de renunciar a cualquier premio.
+
+Esta comparación depende en gran medida de los pagos que hemos
+fijado inicialmente. Por ello, en la figura~\ref{fig:pagos} se recoge
+la misma diferencia para los cuatro pares de pagos. Los valores positivos favorecen a D4 y los negativos a D0.
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=0.93\linewidth]{figuras/pagos.pdf}
+  \caption{Diferencia de utilidad por jugador en \(b\) según la probabilidad
+  de pérdida por envío. Cada par indica \((M,L)\). Las barras representan
+  los intervalos de confianza del 95\,\%.}
+  \label{fig:pagos}
+\end{figure}
+
+Al duplicar el premio, los aciertos adicionales de D0 compensan las
+penalizaciones incluso en el canal menos fiable. En cambio, si mantenemos
+el premio inicial y elevamos la penalización a 10 puntos, D4 supera a D0
+ya con un 20\,\% de pérdidas. Conviene tener en cuenta que en este
+último caso ambas políticas dan lugar a pérdidas, por lo que resultaría
+preferible utilizar \emph{Siempre A}.
+
+La utilidad media de la pareja puede ocultar diferencias entre ambos
+jugadores, como ocurre con un 40\,\% de pérdidas (figura~\ref{fig:roles}).
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=0.93\linewidth]{figuras/roles.pdf}
+  \caption{Utilidad por rol en \(b\). En los desacuerdos pierde \juno{}
+  en los niveles pares y \jdos{} en los impares. La línea de puntos representa la media de ambos jugadores.}
+  \label{fig:roles}
+\end{figure}
+
+Con D0 y D4 se obtiene prácticamente la misma utilidad media, aunque
+el resultado de \juno{} mejora a costa del de \jdos{}. Para entender
+cómo se produce este reparto podemos retomar las dos partidas de la
+figura~\ref{fig:trazas}. Al pasar de D1 a D2, \juno{} mantiene su decisión y \jdos{} cambia de \(B\)
+a \(A\). Si se perdió la respuesta, \jdos{} evita la penalización. Si llegó
+y se perdió la confirmación, \jdos{} deja de ganar el premio y \juno{}
+pasa de cobrarlo a recibir la penalización. Con un 10\,\% de pérdidas
+el cambio benefició a \jdos{}, pero perjudicó a la pareja. Al 50\,\% se
+perdieron más respuestas y mejoró también la media de ambos.
+
+\subsection{Parejas con distintas políticas}
+
+Una vez estudiadas las parejas que siguen una misma política, se han
+combinado D0, D1 y D2 para comprobar cómo influye en el resultado de
+cada agente la política de su compañero (tabla~\ref{tab:mixtas}).
+
+\input{figuras/mixtas.tex}
+
+Si llega el correo y se pierde la respuesta, \jdos{} elige \(B\) con D0 y
+\(A\) con D2. Al pasar \juno{} de D0 a D1, en el primer caso se pierde un
+acierto y en el segundo se evita una penalización.
+
+El simulador permite además intercambiar las políticas en una misma
+partida. En la figura~\ref{fig:simulador}, \jdos{} elige \(A\) porque desconoce
+si su respuesta llegó. Al intercambiarlas, \juno{} tiene la respuesta que
+necesita con D2 y a \jdos{} le basta el primer correo con D0. Ambos
+aciertan, como recoge la tercera fila de la tabla~\ref{tab:intercambio}.
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=0.87\linewidth]{demo/simulador.png}
+  \caption{Simulador en Pluto. En \((b,2,1)\), \jdos{} considera posible \((b,1,1)\).}
+  \label{fig:simulador}
+\end{figure}
+
+\begin{table}[!ht]
+  \centering
+  \caption{Intercambio de D0 y D2 en \(b\) con un 10\,\% de pérdidas.
+  Las acciones se indican en orden de jugador y el cambio de pago por política.}
+  \label{tab:intercambio}
+  \small
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Envío perdido & Casos & D0/D2 & D2/D0 & Cambio D0 & Cambio D2\\
+    \midrule
+    Primero          & 1\,266 & \(BA\) & \(AA\) & \(+3\) & \(0\) \\
+    Segundo          & 1\,079 & \(BA\) & \(AB\) & \(0\)  & \(0\) \\
+    Tercero          &    978 & \(BA\) & \(BB\) & \(+4\) & \(+1\) \\
+    Cuarto o posterior & 8\,691 & \(BB\) & \(BB\) & \(0\) & \(0\) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+El paso de D0/D2 a D2/D0 mejora el resultado de la pareja, mientras
+que al pasar de D0/D1 a D1/D0 ocurre lo contrario.
+
+\subsection{Coste computacional}
+
+En la tabla~\ref{tab:mixtas} coinciden las dos primeras columnas porque
+al recibir el correo \jdos{} ya sabe que \juno{} conoce \(b\). Las dos
+últimas filas coinciden porque a \juno{} le basta recibir la respuesta
+para satisfacer tanto D1 como D2.
+
+Esta coincidencia nos llevó a comparar el esfuerzo que supone llegar
+a una misma decisión. Para ello se han medido el número de mundos
+examinados y el tiempo empleado por cada agente.
+
+Cada vez que se examina un mundo se contabiliza una visita, aunque ya
+se haya considerado desde otra perspectiva. En el caso de D0 basta
+con consultar el contador de envíos propios.
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=0.94\linewidth]{figuras/coste.pdf}
+  \caption{Coste por decisión en \(b\). A la izquierda, las líneas indican
+  las visitas previstas y los puntos las observadas. A la derecha se
+  muestran la mediana y los cuartiles del tiempo medio por decisión.}
+  \label{fig:coste}
+\end{figure}
+
+Para descartar \(B\) basta con encontrar un contraejemplo. En cambio,
+para elegir \(B\) hay que comprobar que la condición se cumple en todos
+los casos posibles. Así, cuando \juno{} elige \(B\), D1 examina seis
+mundos y D2 necesita catorce para llegar a la misma decisión.
+
+Esta diferencia entre elegir una acción u otra explica un resultado de
+la figura~\ref{fig:coste}. Al pasar del 10 al 40\,\% de pérdidas, el número
+medio de visitas por decisión con D4 baja aproximadamente de 40 a 11.
+Al interrumpirse antes la comunicación, el agente elige \(A\) con más
+frecuencia y la búsqueda termina en cuanto encuentra un contraejemplo.
+Ante una misma observación sigue examinando los mismos mundos.
+
+Tras compilar las funciones se cronometró cada política sobre las mismas
+observaciones, sin contar visitas ni generar explicaciones. Se realizaron
+30 tandas de 10 pasadas, variando el orden de las políticas.
+
+Con Julia 1.13.5 y un hilo de cálculo, el tiempo aumentó con la
+profundidad en ambos canales. Estos tiempos dependen del equipo y de
+la implementación. Bastaría un umbral de envíos por jugador para
+reproducir las acciones, pero al reconstruir la perspectiva del compañero
+podemos mostrar qué situación lleva al agente a descartar \(B\).
+
+\subsection{Agente de utilidad esperada}\label{sec:ue}
+
+En el experimento de la figura~\ref{fig:pagos} hemos modificado el
+premio y la penalización para estudiar qué política resultaba más
+conveniente en cada caso. Sin embargo, los propios agentes prescindían
+de esta información al decidir. De aquí surgió la idea de incorporar
+un agente que eligiese la acción de mayor utilidad esperada (UE).
+
+Para ello se ha supuesto que el compañero utiliza D0, D1 o D2 con igual probabilidad.
+La función \texttt{valorar\_acciones} reconstruye qué observaría este
+en cada mundo posible y aplica las tres reglas. A continuación pondera
+los pagos de cada acción según la probabilidad de cada mundo y de cada
+regla. En caso de empate, UE elige \(A\).
+
+En el ejemplo de la figura~\ref{fig:trazas}, si se perdió la respuesta de
+\jdos{}, \juno{} elegiría \(B\) solo con D0. Si llegó, la elegiría con
+las tres políticas. Como el segundo caso requiere una entrega más,
+sus probabilidades son proporcionales a \(1\) y \(q\), respectivamente.
+Con un 10\,\% de pérdidas, \jdos{} estima que \juno{} elegirá \(B\) con
+probabilidad \(r=(1/3+q)/(1+q)\simeq 0{,}65\).
+
+Como \jdos{} sabe que ocurre \(b\), el pago esperado de \(A\) es cero
+y el de \(B\) es \(rM-(1-r)L\). Con \(L=3\), este último pasa de
+\(-0{,}40\) a \(0{,}25\) al duplicar el premio inicial. Así, \jdos{}
+pasa de \(A\) a \(B\) sin recibir ningún mensaje más.
+
+En las partidas en \(b\) de los seis canales y con los cuatro pares de
+pagos sustituimos D2 por UE en una sola posición cada vez. Mantuvimos
+fija la regla del compañero y promediamos los resultados con D0, D1 y
+D2 dentro de cada lote.
+
+\begin{table}[!ht]
+  \centering
+  \caption{Cambio en la utilidad de \jdos{} al sustituir D2 por UE con
+  un 10\,\% de pérdidas, premio 2 y penalización 3.}
+  \label{tab:ue}
+  \small
+  \begin{tabular}{lrr}
+    \toprule
+    Política de \juno{} & UE menos D2 & Intervalo del 95\,\% \\
+    \midrule
+    D0 & \(+0{,}342\) & \([+0{,}329,\,+0{,}356]\) \\
+    D1 o D2 & \(-0{,}107\) & \([-0{,}124,\,-0{,}089]\) \\
+    Las tres con igual peso & \(+0{,}043\) & \([+0{,}030,\,+0{,}056]\) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Con los pagos iniciales, UE y D2 coincidieron en todas sus decisiones.
+Al duplicar el premio, \jdos{} mejoró frente a D0 y empeoró frente
+a D1 y D2 (tabla~\ref{tab:ue}).
+
+Al elevar únicamente la penalización
+a 10 puntos en ese canal, \juno{} pasó a elegir \(A\) con dos envíos.
+Así mejoró su resultado a costa de exponer a \jdos{} a la penalización.
+
+\subsection{Aprendizaje con un compañero fijo}\label{sec:aprendizaje}
+
+La suposición de que las tres políticas son igual de probables se
+debe a que, en principio, desconocemos cómo va a actuar el compañero.
+Ahora bien, si jugamos varias veces con él, parece razonable aprovechar
+la experiencia de las partidas anteriores. Con este fin se ha ampliado
+el juego de forma que el aprendiz conozca su propio pago al finalizar
+cada partida.
+
+El aprendiz comienza como UE. Tras cada partida calcula, para cada
+política del compañero, la probabilidad de obtener el pago recibido
+dada su observación y la acción elegida. Por la regla de Bayes,
+multiplica el peso previo de cada política por esa probabilidad y
+divide cada resultado por la suma de los tres. Con estos nuevos pesos
+decide en la siguiente partida.
+
+Para ambos jugadores comparamos al aprendiz con UE en los seis
+canales y los cuatro escenarios de pagos. Cada lote constituye una
+serie de 1\,000 partidas en la que se mantienen los roles y la política
+del compañero. Incluimos ambos estados y reiniciamos las creencias
+al comenzar cada serie.
+
+En el primer lote con un 10\,\% de pérdidas, premio 2 y penalización 3,
+\jdos{} jugó frente a D1. Tras enviar una única respuesta, eligió \(B\)
+y perdió 3 puntos. Dedujo que \juno{} había elegido \(A\) y descartó D0.
+La siguiente vez que observó un único envío eligió \(A\) y evitó la
+penalización que recibió UE.
+
+Al sustituir D1 por D2 en \juno{} obtuvimos las mismas decisiones y
+pagos. Ambas políticas coinciden ante cualquier observación de \juno{},
+por lo que \jdos{} nunca podrá distinguirlas a partir de sus pagos.
+Lo mismo ocurre con D0 y D1 cuando el compañero es \jdos{}.
+
+Frente a D0, \jdos{} fue dando más peso a esa política y siguió
+decidiendo igual que UE. Con el premio inicial elegía \(A\) con un
+envío y cobraba cero hiciese lo que hiciese \juno{}. Al terminar la
+serie seguía asignando un tercio a cada política.
+
+\section{Validación y discusión de los resultados}
+
+En las seis parejas iniciales, todas las decisiones coincidieron con
+la predicción basada en el total de envíos. Al ampliar los lotes se
+mantuvo la ventaja de D0 frente a D4 en los cuatro canales más fiables
+y la de D4 en el menos fiable. Al 40\,\% de pérdidas, la ligera ventaja
+observada de D0 sobre \emph{Siempre A} en la muestra mayor desapareció
+al repetir la prueba con nuevas semillas. Al 5\,\% y con las dos
+penalizaciones más altas, la diferencia teórica quedó fuera de los
+intervalos iniciales. Al ampliar la muestra, las estimaciones se
+acercaron a la predicción.
+
+\clearpage
+
+Para cada combinación de canal, pagos, rol y política del compañero
+se comprobó si hubo algún cambio a lo largo de las 30 series.
+
+\begin{center}
+\captionof{table}{Efecto del aprendizaje en las 144 combinaciones estudiadas.}
+\small
+\begin{tabular}{lr}
+\toprule
+Resultado observado al completar las series & Casos \\
+\midrule
+Se mantuvieron las creencias iniciales & 96 \\
+Cambiaron las creencias y se decidió igual que UE & 28 \\
+El aprendiz tomó alguna decisión distinta de UE & 20 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+En estos últimos 20 casos el aprendiz obtuvo un pago medio superior
+al de UE. Por ejemplo, en el ensayo anterior frente a D1 con premio 2,
+la mejora fue de 0,041 puntos por partida, con un intervalo del
+95\,\% de \([0{,}034,\,0{,}048]\).
+
+\section{Conclusiones}
+
+Una de las partes que más me ha interesado del trabajo ha sido
+programar a ambos agentes y plantearme qué podía deducir cada uno
+de ellos en una misma partida. El Electronic Mail Game permite
+observar cómo dos agentes que conocen el estado real pueden
+tomar decisiones distintas debido a lo que cada uno sabe acerca
+del conocimiento del otro.
+
+Los resultados muestran que una mayor profundidad de razonamiento
+no tiene por qué traducirse en una mejor coordinación. Exigir más
+confirmaciones reduce los desacuerdos, pero también el número de
+aciertos. La conveniencia de hacerlo depende del premio, de la
+penalización y de la probabilidad de pérdida de los mensajes.
+En algunos casos, además, se realiza un mayor esfuerzo de cálculo
+para llegar exactamente a la misma decisión. También se ha
+comprobado que un cambio de política puede beneficiar a uno de
+los jugadores y perjudicar al otro.
+
+En cuanto al aprendizaje, los experimentos muestran que es
+posible mejorar las decisiones de un agente a partir de los
+pagos que recibe. Sin embargo, hay políticas que el aprendiz
+no puede distinguir porque producen las mismas acciones.
+En otros casos, al elegir siempre la acción que evita la
+penalización, el agente no obtiene información que le permita
+revisar sus creencias sobre el compañero.
+
+\begingroup
+\renewcommand{\refname}{Referencias bibliográficas}
+\begin{thebibliography}{9}
+\phantomsection
+\addcontentsline{toc}{section}{Referencias bibliográficas}
+
+\bibitem{curso}
+F.~Sancho Caparrini. \emph{Síntesis, Verificación y Razonamiento de
+Agentes Inteligentes}. Material de la asignatura, curso 2026/2027.
+Universidad de Sevilla.\\
+\url{https://www.cs.us.es/~fsancho/Cursos/SVRAI2627/}
+
+\bibitem{rubinstein}
+A.~Rubinstein. The Electronic Mail Game: Strategic Behavior Under
+\textquotedblleft Almost Common Knowledge\textquotedblright.
+\emph{The American Economic Review}, 79(3), 385--391, 1989.\\
+\url{https://arielrubinstein.org/papers/32.pdf}
+
+\end{thebibliography}
+\markboth{Conclusiones}{}
+\endgroup
+
+\end{document}

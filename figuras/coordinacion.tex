@@ -1,0 +1,28 @@
+\documentclass[border=3pt]{standalone}
+\input{estilo.tex}
+\pgfplotstableread[col sep=comma]{../resultados/r08/curvas.csv}\datos
+
+% Colores, marcas y trazos se mantienen entre paneles.
+\newcommand{\canales}[2]{%
+  \serie{1}{#1}{#2}{azul, mark=*}
+  \serie{5}{#1}{#2}{verde, dashed, mark=square*}
+  \serie{10}{#1}{#2}{ocre, mark=triangle*}
+  \serie{20}{#1}{#2}{azul, dashdotted, mark=diamond*, mark size=2pt}
+  \serie{40}{#1}{#2}{verde, mark=o, mark options={solid,fill=white}}
+  \serie{50}{#1}{#2}{ocre, dashed, mark=square, mark options={solid,fill=white}}
+}
+
+\begin{document}
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.98cm}, paneles]
+  \nextgroupplot[xlabel={(a) Coordinación correcta}, ylabel={Aciertos (\%)},
+    ymin=-3,ymax=104,ytick={0,20,...,100}, legend columns=6]
+  \canales{acierto_pct}{margen_pct}
+  \legend{1\,\%,5\,\%,10\,\%,20\,\%,40\,\%,50\,\%}
+
+  \nextgroupplot[xlabel={(b) Utilidad media}, ylabel={Pago por jugador},
+    ymin=-0.32,ymax=1.03,ytick={-0.25,0,0.25,0.5,0.75,1}]
+  \canales{media}{margen_media}
+\end{groupplot}
+\end{tikzpicture}
+\end{document}

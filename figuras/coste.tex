@@ -1,0 +1,45 @@
+\documentclass[border=3pt]{standalone}
+\input{estilo.tex}
+\usepackage{pgfplotstable}
+\pgfplotstableread[col sep=comma]{../resultados/r09/coste.csv}\costes
+
+% Pie sugerido para la memoria:
+% Coste por decisión en el estado b, con el mismo peso para ambos roles.
+% En (a) las líneas son las predicciones y los símbolos las medias observadas.
+% En (b) se representan la mediana y los cuartiles de 30 tandas de medición.
+% Siempre A es la referencia sin profundidad y no se representa en estos ejes.
+\pgfplotsset{
+  diez/.style={azul,mark=*,restrict expr to domain={\thisrow{epsilon}}{0.1:0.1}},
+  cuarenta/.style={ocre,dashed,mark=square*,mark options={solid,fill=white},
+                   restrict expr to domain={\thisrow{epsilon}}{0.4:0.4}}
+}
+\newcommand{\visitas}[1]{%
+  \addplot[#1,no marks,forget plot] table[x=d,y=previstas] {\costes};
+  \addplot[#1,only marks] table[x=d,y=visitas] {\costes};
+}
+\newcommand{\tiempos}[1]{%
+  \addplot[#1,error bars/.cd,y dir=both,y explicit,
+    error bar style={solid,line width=0.5pt},
+    error mark options={rotate=90,mark size=2.2pt,line width=0.45pt}]
+    table[x=d,y=mediana_ns,
+          y error plus expr={\thisrow{q3_ns}-\thisrow{mediana_ns}},
+          y error minus expr={\thisrow{mediana_ns}-\thisrow{q1_ns}}] {\costes};
+}
+
+\begin{document}
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1,horizontal sep=1.98cm},
+                  paneles, every axis plot/.append style={line width=0.7pt,mark size=1.6pt}]
+  \nextgroupplot[xlabel={(a) Búsqueda por decisión},ylabel={Visitas a mundos},
+    ymin=-1.5,ymax=44,ytick={0,10,...,40},legend columns=2]
+  \visitas{diez}
+  \visitas{cuarenta}
+  \legend{$\varepsilon=10\,\%$,$\varepsilon=40\,\%$}
+
+  \nextgroupplot[xlabel={(b) Tiempo por decisión},ylabel={Nanosegundos},
+    enlarge y limits={rel=0.05},max space between ticks=28,scaled y ticks=false]
+  \tiempos{diez}
+  \tiempos{cuarenta}
+\end{groupplot}
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,24 @@
+\documentclass[border=3pt]{standalone}
+\input{estilo.tex}
+\pgfplotstableread[col sep=comma]{../resultados/r08/curvas.csv}\datos
+
+\newcommand{\roles}[1]{%
+  \serie{#1}{j1}{margen_j1}{azul, mark=*}
+  \serie{#1}{j2}{margen_j2}{ocre, dashed, mark=square*, mark options={solid}}
+  \serie{#1}{media}{margen_media}{black!80, densely dotted, mark=triangle,
+                                mark options={solid,fill=white}}
+}
+
+\begin{document}
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.98cm},
+                  paneles, ymin=-0.7,ymax=1,ytick={-0.6,-0.4,...,1}]
+  \nextgroupplot[xlabel={(a) $\varepsilon=10\,\%$}, ylabel={Utilidad},legend columns=3]
+  \roles{10}
+  \legend{J1,J2,Media por jugador}
+
+  \nextgroupplot[xlabel={(b) $\varepsilon=40\,\%$}, ylabel={Utilidad}]
+  \roles{40}
+\end{groupplot}
+\end{tikzpicture}
+\end{document}

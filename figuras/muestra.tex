@@ -1,0 +1,37 @@
+% Ejemplo de inclusión en una memoria con 14 cm de ancho de texto.
+\documentclass[a4paper,11pt]{article}
+\usepackage[textwidth=14cm,top=2.7cm,bottom=2.7cm]{geometry}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage[font=small,labelfont=bf]{caption}
+\renewcommand{\figurename}{Figura}
+\pagestyle{empty}
+
+\begin{document}
+\section*{Coordinación y reparto del riesgo}
+
+Las parejas D0 a D4 se comparan sobre las mismas 30\,000 trazas por canal.
+Se muestran las partidas en el estado \(b\), donde coordinarse en \(B\)
+exige asumir un riesgo. Cada punto representa la media de 30 lotes.
+Las barras indican intervalos de confianza del 95\,\% y en algunos casos
+son más pequeñas que el marcador.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\linewidth]{coordinacion.pdf}
+  \caption{Coordinación y utilidad según la profundidad exigida por ambos
+  agentes. Los porcentajes de la leyenda indican la probabilidad de perder
+  cada mensaje. Con un 50\,\% de pérdidas, exigir más certeza mejora la
+  utilidad aunque reduce los aciertos.}
+  \label{fig:coordinacion}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\linewidth]{roles.pdf}
+  \caption{Utilidad por rol con dos probabilidades de pérdida \(\varepsilon\).
+  Al pasar de D1 a D2, J2 mejora su resultado y J1 empeora. Con un
+  40\,\% de pérdidas, ambos efectos casi se compensan en la media.}
+  \label{fig:roles}
+\end{figure}
+\end{document}

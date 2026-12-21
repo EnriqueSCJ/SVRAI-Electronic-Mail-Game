@@ -1,0 +1,21 @@
+% Incluir desde la raíz de Proyecto con \input{figuras/mixtas.tex}.
+% Datos de resultados/r10/parejas.csv para epsilon=0.1 y grupo=b.
+% Cada celda redondea 100*acierto a dos decimales y media a tres.
+\begin{table}[htbp]
+  \centering
+  \caption{Acierto y utilidad media por jugador en las 12\,014 partidas
+    en \(b\) con un 10\,\% de pérdidas. Las filas indican la política
+    de J1 y las columnas la de J2.}
+  \label{tab:mixtas}
+  \small
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabular}{lccc}
+    \hline
+    J1 / J2 & D0 & D1 & D2 \\
+    \hline
+    D0 & 89,46\,\% (0,737) & 89,46\,\% (0,737) & 72,34\,\% (0,309) \\
+    D1 & 80,48\,\% (0,670) & 80,48\,\% (0,670) & 72,34\,\% (0,601) \\
+    D2 & 80,48\,\% (0,670) & 80,48\,\% (0,670) & 72,34\,\% (0,601) \\
+    \hline
+  \end{tabular}
+\end{table}
